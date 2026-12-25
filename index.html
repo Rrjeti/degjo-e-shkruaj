@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#17384c">
+<title>Dëgjo e shkruaj</title>
+<meta name="description" content="Ndihmës për transkriptimin e regjistrimeve zanore, në shqip. Regjistrimi mbetet në kompjuterin tuaj.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <strong class="name">Dëgjo e shkruaj</strong>
+  <span class="rec" id="recName"></span>
+  <nav>
+    <button type="button" class="plain" id="openPip" hidden>Dritare e vogël mbi Word</button>
+    <button type="button" class="plain" id="change" hidden>Regjistrim tjetër</button>
+    <button type="button" class="plain" id="openGuide">Udhëzuesi</button>
+  </nav>
+</header>
+
+<!-- Fillimi: hapja e regjistrimit -->
+<main id="start" class="start">
+  <h1>Hapni regjistrimin që doni ta shkruani</h1>
+  <div class="drop" id="drop">
+    <p class="big">Tërhiqeni regjistrimin këtu me mi</p>
+    <p>ose</p>
+    <button type="button" class="primary" id="choose">Zgjidh regjistrimin</button>
+    <p class="note">Hapen regjistrimet MP3, WAV, M4A dhe shumica e llojeve të tjera.</p>
+  </div>
+  <p class="message" id="startMessage" role="alert" hidden></p>
+  <section id="recent" hidden>
+    <h2>Vazhdoni ku e keni lënë</h2>
+    <ul id="recentList"></ul>
+  </section>
+  <p class="privacy"><strong>Regjistrimi nuk del nga kompjuteri juaj.</strong> Kjo faqe e lexon vetëm këtu dhe nuk e dërgon askund.</p>
+</main>
+<input type="file" id="file" accept="audio/*,video/*,.mp3,.wav,.m4a,.aac,.ogg,.opus,.flac,.wma,.amr" hidden>
+
+<!-- Puna: komandat -->
+<main id="work" class="work" hidden>
+  <div class="panels">
+    <form class="panel" id="goto" autocomplete="off">
+      <h2>Shko te koha</h2>
+      <div class="time-fields">
+        <label>Orë<input id="gH" inputmode="numeric" placeholder="0"></label>
+        <label>Minuta<input id="gM" inputmode="numeric" placeholder="0"></label>
+        <label class="wide">Sekonda<input id="gS" inputmode="decimal" placeholder="0"></label>
+        <button type="submit" class="primary">Shko</button>
+      </div>
+      <p class="note" id="gotoNote">Për gjysmë sekonde shkruani, p.sh., 23,5 te sekondat.</p>
+      <div class="row">
+        <span>Lëviz pak:</span>
+        <button type="button" data-skip="-0.1" class="small">0,1 s mbrapa</button>
+        <button type="button" data-skip="0.1" class="small">0,1 s përpara</button>
+      </div>
+    </form>
+
+    <section class="panel">
+      <h2>Shpejtësia</h2>
+      <div class="speed-now">
+        <button type="button" id="slower" aria-label="Pak më ngadalë">−</button>
+        <output id="speedNow">1,00</output>
+        <button type="button" id="faster" aria-label="Pak më shpejt">+</button>
+      </div>
+      <div class="speeds" id="speeds"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Vendet e shënuara</h2>
+      <div class="row">
+        <button type="button" class="small" id="mark">Shëno këtë vend</button>
+        <button type="button" class="small" id="copyTime">Kopjo kohën</button>
+      </div>
+      <p class="note" id="noMarks">Shënoni vendet që nuk kuptohen mirë dhe kthehuni te to më vonë.</p>
+      <ul id="marks" class="marks"></ul>
+    </section>
+
+    <section class="panel">
+      <h2>Ndihmë gjatë shkrimit</h2>
+      <label class="line">Kur vazhdon pas ndalimit, kthehu mbrapa
+        <select id="setBack">
+          <option value="0">jo</option><option value="1">1 sekondë</option><option value="2">2 sekonda</option><option value="3">3 sekonda</option><option value="5">5 sekonda</option>
+        </select>
+      </label>
+      <label class="line">Tastet kërcejnë nga
+        <select id="setStep">
+          <option value="1">1 sekondë</option><option value="2">2 sekonda</option><option value="5">5 sekonda</option><option value="10">10 sekonda</option><option value="30">30 sekonda</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="setAuto"> Ndalo vetë, që të kem kohë të shkruaj</label>
+      <div class="sub" id="autoBox" hidden>
+        <label>Dëgjo <select id="setAutoPlay"><option value="3">3 s</option><option value="5">5 s</option><option value="8">8 s</option><option value="10">10 s</option><option value="15">15 s</option></select></label>
+        <label>pastaj prit <select id="setAutoWait"><option value="5">5 s</option><option value="8">8 s</option><option value="10">10 s</option><option value="15">15 s</option><option value="20">20 s</option></select></label>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Përsërit një pjesë</h2>
+      <div class="row">
+        <button type="button" class="small" id="loopStart">Fillon këtu</button>
+        <button type="button" class="small" id="loopEnd" disabled>Mbaron këtu</button>
+        <button type="button" class="small" id="loopOff" hidden>Mos e përsërit më</button>
+      </div>
+      <p class="note" id="loopNote">Shkoni te fillimi i pjesës dhe shtypni “Fillon këtu”.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Fuqia e zërit</h2>
+      <div class="volume">
+        <input type="range" id="volume" min="0" max="300" step="10" aria-label="Fuqia e zërit">
+        <output id="volumeNow">100%</output>
+      </div>
+      <p class="note">Mbi 100% zëri bëhet më i fortë se në regjistrim.</p>
+    </section>
+  </div>
+</main>
+
+<section class="deck" id="deck" aria-label="Komandat e regjistrimit" hidden>
+  <canvas id="strip" height="64" aria-hidden="true" title="Klikoni ose tërhiqni për të lëvizur pak"></canvas>
+  <div class="timeline">
+    <output id="now" class="now">0:00:00,00</output>
+    <input type="range" id="seek" min="0" max="1" step="0.01" value="0" aria-label="Vendi në regjistrim">
+    <span id="total" class="total">0:00:00</span>
+  </div>
+  <div class="keys">
+    <div class="group" role="group" aria-label="Mbrapa">
+      <span class="dir">Mbrapa</span>
+      <button type="button" data-skip="-30">30<small>s</small></button>
+      <button type="button" data-skip="-10">10<small>s</small></button>
+      <button type="button" data-skip="-5">5<small>s</small></button>
+      <button type="button" data-skip="-2">2<small>s</small></button>
+      <button type="button" data-skip="-1">1<small>s</small></button>
+    </div>
+    <button type="button" class="play" id="play">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M6 3.5v17l15-8.5z"/><path class="i-pause" d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg>
+      <span id="playText">Lësho</span>
+    </button>
+    <div class="group" role="group" aria-label="Përpara">
+      <span class="dir">Përpara</span>
+      <button type="button" data-skip="1">1<small>s</small></button>
+      <button type="button" data-skip="2">2<small>s</small></button>
+      <button type="button" data-skip="5">5<small>s</small></button>
+      <button type="button" data-skip="10">10<small>s</small></button>
+      <button type="button" data-skip="30">30<small>s</small></button>
+    </div>
+  </div>
+</section>
+
+<div class="cover" id="dropCover" hidden><p>Lëshojeni regjistrimin këtu</p></div>
+<div class="cover" id="busy" hidden><p>Po përgatitet regjistrimi… <span id="busyPct"></span></p></div>
+<div class="toast" id="toast" role="status" hidden></div>
+<audio id="audio" preload="auto"></audio>
+
+<!-- Udhëzuesi -->
+<dialog id="guide" aria-labelledby="guideTitle">
+  <div class="guide-head">
+    <h1 id="guideTitle">Udhëzuesi</h1>
+    <button type="button" class="primary" id="closeGuide">Mbyll</button>
+  </div>
+  <div class="guide-body">
+    <nav aria-label="Përmbajtja">
+      <a href="#u-hap">Si e hap regjistrimin</a>
+      <a href="#u-word">Si punoj bashkë me Word-in</a>
+      <a href="#u-degjo">Si dëgjoj dhe kthehem mbrapa</a>
+      <a href="#u-koha">Si shkoj te një kohë e caktuar</a>
+      <a href="#u-shpejt">Si e ngadalësoj zërin</a>
+      <a href="#u-shenim">Si e shënoj një vend që nuk kuptohet</a>
+      <a href="#u-tjera">Përsëritja, ndalimi vetë, zëri më i fortë</a>
+      <a href="#u-taste">Tastet</a>
+      <a href="#u-privat">Ku ruhet regjistrimi</a>
+      <a href="#u-problem">Kur diçka nuk punon</a>
+    </nav>
+
+    <section id="u-hap">
+      <h2>Si e hap regjistrimin</h2>
+      <p>Merreni regjistrimin me mi dhe tërhiqeni mbi këtë faqe. Ose shtypni <b>Zgjidh regjistrimin</b> dhe gjejeni në kompjuter.</p>
+      <p>Herën tjetër faqja e mban mend ku keni mbetur. Regjistrimi del në listën <b>Vazhdoni ku e keni lënë</b>. Nëse Chrome ose Edge ju pyet për leje, lejojeni, që ta hapë përsëri.</p>
+    </section>
+
+    <section id="u-word">
+      <h2>Si punoj bashkë me Word-in</h2>
+      <p>Ka tri mënyra. Zgjidhni atë që ju vjen më lehtë.</p>
+      <h3>1. Me tastet e muzikës në tastierë</h3>
+      <p>Shumë tastiera kanë taste për muzikë. Ato punojnë edhe kur jeni duke shkruar në Word:</p>
+      <ul>
+        <li><b>⏯</b> e lëshon dhe e ndalon regjistrimin.</li>
+        <li><b>⏮</b> kthehet 5 sekonda mbrapa.</li>
+        <li><b>⏭</b> shkon 5 sekonda përpara.</li>
+      </ul>
+      <p>Lëshojeni regjistrimin një herë në këtë faqe, pastaj kaloni në Word dhe provojini. Në disa laptopë duhet mbajtur shtypur edhe tasti <b>Fn</b>. Sa sekonda kërcejnë, e zgjidhni te <b>Ndihmë gjatë shkrimit</b>.</p>
+      <h3>2. Me dritaren e vogël</h3>
+      <p>Shtypni <b>Dritare e vogël mbi Word</b>, lart në faqe. Hapet një dritare e vogël me butona, që qëndron gjithmonë mbi Word.</p>
+      <ul>
+        <li>Kur klikoni një buton në të, klikoni pastaj një herë në tekstin tuaj në Word, para se të vazhdoni të shkruani.</li>
+        <li>Kur e rrotulloni rrotën e miut mbi dritaren e vogël, regjistrimi lëviz nga 1 sekondë: lart mbrapa, poshtë përpara. Kështu nuk keni nevojë të klikoni.</li>
+        <li>Kur zgjidhni <b>Pa klikim</b>, mjafton ta mbani miun pak çaste mbi një buton dhe ai shtypet vetë.</li>
+      </ul>
+      <h3>3. Krah për krah</h3>
+      <p>Mbani shtypur tastin me shenjën e Windows-it dhe shtypni shigjetën <b>←</b>. Faqja zë gjysmën e majtë të ekranit. Pastaj vendoseni Word-in në gjysmën e djathtë.</p>
+      <p class="tip">Tastet e zakonshme, si hapësira dhe shigjetat, nuk e komandojnë regjistrimin kur jeni në Word, sepse atje ato shkruajnë në tekst. Punojnë vetëm kur keni klikuar në këtë faqe.</p>
+    </section>
+
+    <section id="u-degjo">
+      <h2>Si dëgjoj dhe kthehem mbrapa</h2>
+      <p>Butoni i verdhë në fund e lëshon dhe e ndalon regjistrimin. Majtas tij janë butonat për <b>mbrapa</b>, djathtas butonat për <b>përpara</b>: 1, 2, 5, 10 dhe 30 sekonda.</p>
+      <p>Mbi butona shihni zërin si valë. Vija e kuqe tregon ku jeni. Aty ku vala është e ulët, nuk flet askush. Klikoni mbi valë për të shkuar pikërisht te fillimi i një fjale, ose tërhiqeni majtas e djathtas.</p>
+      <p>Vija e gjatë poshtë valës është i gjithë regjistrimi. Klikoni në të për të shkuar larg.</p>
+    </section>
+
+    <section id="u-koha">
+      <h2>Si shkoj te një kohë e caktuar</h2>
+      <p>Te <b>Shko te koha</b> shkruani orën, minutat dhe sekondat, pastaj shtypni <b>Shko</b>. Kutitë që nuk ju duhen, lërini bosh.</p>
+      <p>Shembull: për minutën 10, sekondën 23 e gjysmë, shkruani <b>10</b> te minutat dhe <b>23,5</b> te sekondat. Për një vend edhe më të saktë shkruani, p.sh., <b>23,52</b>.</p>
+      <p>Me butonat <b>0,1 s</b> lëvizni nga një e dhjeta e sekondës.</p>
+    </section>
+
+    <section id="u-shpejt">
+      <h2>Si e ngadalësoj zërin</h2>
+      <p>Numri 1 është shpejtësia normale. Zgjidhni 0,9 ose 0,8 kur flasin shpejt, dhe 0,7 ose 0,6 kur flasin disa veta njëherësh. Zëri nuk trashet, vetëm ngadalësohet.</p>
+      <p>Me <b>−</b> dhe <b>+</b> e ndryshoni nga pak, p.sh. nga 0,90 në 0,91.</p>
+    </section>
+
+    <section id="u-shenim">
+      <h2>Si e shënoj një vend që nuk kuptohet</h2>
+      <p>Shtypni <b>Shëno këtë vend</b>. Koha ruhet në listë dhe mund t’i shkruani pranë një shënim. Kur klikoni kohën, regjistrimi kthehet atje.</p>
+      <p><b>Kopjo kohën</b> e merr kohën, që ta ngjitni në Word me <b>Ctrl</b> dhe <b>V</b>.</p>
+    </section>
+
+    <section id="u-tjera">
+      <h2>Përsëritja, ndalimi vetë, zëri më i fortë</h2>
+      <p><b>Kthimi pas ndalimit:</b> kur e ndaloni për të shkruar dhe e lëshoni përsëri, regjistrimi kthehet pak mbrapa, që të mos ju ikë asnjë fjalë. Zgjidhni sa sekonda, ose “jo”.</p>
+      <p><b>Ndalo vetë:</b> regjistrimi luan disa sekonda, ndalet që të shkruani dhe pastaj vazhdon vetë. Kështu nuk keni nevojë të shtypni asgjë.</p>
+      <p><b>Përsërit një pjesë:</b> shtypni “Fillon këtu” te fillimi dhe “Mbaron këtu” te fundi. Pjesa përsëritet derisa të shtypni “Mos e përsërit më”.</p>
+      <p><b>Fuqia e zërit:</b> kur dikush flet larg mikrofonit, ngrijeni mbi 100%.</p>
+    </section>
+
+    <section id="u-taste">
+      <h2>Tastet</h2>
+      <p>Këto punojnë kur keni klikuar në këtë faqe:</p>
+      <table>
+        <tr><th>Hapësira</th><td>Lësho ose ndalo</td></tr>
+        <tr><th>←</th><td>Mbrapa, 5 sekonda (ose sa të zgjidhni)</td></tr>
+        <tr><th>→</th><td>Përpara, 5 sekonda (ose sa të zgjidhni)</td></tr>
+        <tr><th>−</th><td>Më ngadalë</td></tr>
+        <tr><th>+</th><td>Më shpejt</td></tr>
+        <tr><th>S</th><td>Shëno këtë vend</td></tr>
+      </table>
+      <p>Këto punojnë edhe kur jeni në Word, nëse i ka tastiera juaj: <b>⏯</b>, <b>⏮</b> dhe <b>⏭</b>.</p>
+    </section>
+
+    <section id="u-privat">
+      <h2>Ku ruhet regjistrimi</h2>
+      <p>Regjistrimi mbetet në kompjuterin tuaj. Kjo faqe nuk e dërgon në internet dhe nuk e kopjon askund.</p>
+      <p>Këtu, në Chrome ose Edge, mbahen mend vetëm emri i regjistrimit, vendi ku keni mbetur dhe shënimet tuaja. Nëse kompjuterin e përdorin edhe të tjerë, mund t’i hiqni me butonin <b>Hiqe nga lista</b> në faqen e parë.</p>
+    </section>
+
+    <section id="u-problem">
+      <h2>Kur diçka nuk punon</h2>
+      <p><b>Regjistrimi nuk hapet.</b> Kërkoni që t’jua japin si MP3 ose WAV.</p>
+      <p><b>Nuk dëgjohet zëri.</b> Shikoni nëse kompjuteri e ka zërin të ndezur dhe nëse <b>Fuqia e zërit</b> këtu është mbi 0%.</p>
+      <p><b>Nuk e shoh butonin për dritaren e vogël.</b> Hapeni këtë faqe me Google Chrome ose Microsoft Edge në kompjuter.</p>
+      <p><b>Tastet e muzikës hapin diçka tjetër.</b> Mbyllni programet e tjera të muzikës dhe lëshojeni regjistrimin një herë në këtë faqe.</p>
+    </section>
+  </div>
+</dialog>
+
+<script src="mp3.js"></script>
+<script src="wave.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
