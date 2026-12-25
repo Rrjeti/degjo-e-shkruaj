@@ -20,6 +20,8 @@ Settings > Pages > Build and deployment > Source: **Deploy from a branch** > Bra
 
 For an own address, add it under **Custom domain** on the same page, and add a CNAME record for the subdomain that points to `rrjeti.github.io`.
 
+After changing `style.css` or a script, raise the `?v=` number next to it in `index.html`, so browsers fetch the new version at once.
+
 ## Files
 
 | File | What it does |
