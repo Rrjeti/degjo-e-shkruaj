@@ -110,7 +110,7 @@
         }).catch(() => null);
         if (id !== loadId) return;
       }
-      if (ix && audio.canPlayType('audio/mp4; codecs="mp4a.6B"')) {
+      if (ix) {
         rawFile = file;
         ok = await canPlay(window.Mp3.wrap(file, ix), false, id);
       }
@@ -484,6 +484,8 @@
     e.preventDefault();
   }
   document.addEventListener('keydown', onKey);
+  // After a choice, Space goes back to meaning play or stop.
+  $('work').addEventListener('change', (e) => { if (e.target.matches('select, input[type=checkbox], input[type=range]')) e.target.blur(); });
 
   // ---------- Music keys: these also work while Word is the active window ----------
   function mediaKeys() {
@@ -547,7 +549,7 @@
     d.body.append(time, keys, foot);
 
     pip = { w, time, playKey, playText, speed, close: () => w.close() };
-    dwell.addEventListener('change', () => { prefs.dwell = dwell.checked; savePrefs(); d.body.classList.toggle('dwell', prefs.dwell); });
+    dwell.addEventListener('change', () => { dwell.blur(); prefs.dwell = dwell.checked; savePrefs(); d.body.classList.toggle('dwell', prefs.dwell); });
     d.body.classList.toggle('dwell', prefs.dwell);
 
     // Resting the mouse on a button presses it. No click, so Word keeps the keyboard.

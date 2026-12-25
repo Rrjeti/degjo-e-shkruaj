@@ -186,7 +186,8 @@ dialog::backdrop { background: rgba(15, 41, 55, .7); }
 @media (max-width: 1120px) {
   .panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 960px) {
+@media (max-width: 1000px) {
+  .group:first-child .dir { text-align: left; }
   .top { padding: 4px 14px; }
   .top .rec { order: 3; flex-basis: 100%; font-size: 15px; }
   .deck { padding: 10px 14px 14px; }
