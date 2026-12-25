@@ -513,7 +513,7 @@
   async function openPip() {
     if (pip) { pip.close(); return; }
     let w;
-    try { w = await window.documentPictureInPicture.requestWindow({ width: 440, height: 210 }); }
+    try { w = await window.documentPictureInPicture.requestWindow({ width: 440, height: 270 }); }
     catch (e) { toast('Dritarja e vogël nuk u hap. Provojeni përsëri.'); return; }
     const d = w.document;
     d.documentElement.lang = 'sq'; d.title = 'Dëgjo e shkruaj'; d.body.className = 'pip';
@@ -546,9 +546,11 @@
     dwellBox.append(dwell, ' Pa klikim');
     dwellBox.title = 'Mbajeni miun pak çaste mbi një buton dhe ai shtypet vetë';
     foot.append(speedBox, dwellBox);
-    d.body.append(time, keys, foot);
+    const bar = d.createElement('canvas'); bar.className = 'strip';
+    bar.title = 'Klikoni ose tërhiqni për të shkuar mbrapa a përpara';
+    d.body.append(time, bar, keys, foot);
 
-    pip = { w, time, playKey, playText, speed, close: () => w.close() };
+    pip = { w, time, strip: makeStrip(bar, w, 32), seen: '', playKey, playText, speed, close: () => w.close() };
     dwell.addEventListener('change', () => { dwell.blur(); prefs.dwell = dwell.checked; savePrefs(); d.body.classList.toggle('dwell', prefs.dwell); });
     d.body.classList.toggle('dwell', prefs.dwell);
 
@@ -576,7 +578,7 @@
     d.addEventListener('keydown', onKey);
     w.addEventListener('pagehide', () => { pip = null; $('openPip').textContent = 'Dritare e vogël mbi Word'; });
     $('openPip').textContent = 'Mbylle dritaren e vogël';
-    setMode(mode); drawSpeed(); dirty = true;
+    setMode(mode); drawSpeed(); drawPip();
   }
   $('openPip').addEventListener('click', openPip);
 
@@ -590,73 +592,99 @@
   });
 
   // ---------- The strip of sound around the current place ----------
-  const strip = $('strip'), g = strip.getContext('2d');
-  let W = 0; const H = 64, PPS = 80;
-  function sizeStrip() {
-    const r = window.devicePixelRatio || 1;
-    W = strip.clientWidth; strip.width = Math.round(W * r); strip.height = Math.round(H * r);
-    g.setTransform(r, 0, 0, r, 0, 0); dirty = true;
+  // Used on the page and in the small window. pps: how many pixels one second takes.
+  function makeStrip(canvas, win, pps) {
+    const g = canvas.getContext('2d');
+    let W = 0, H = 0, grab = null;
+    const size = () => {
+      const r = win.devicePixelRatio || 1;
+      W = canvas.clientWidth; H = canvas.clientHeight;
+      canvas.width = Math.round(W * r); canvas.height = Math.round(H * r);
+      g.setTransform(r, 0, 0, r, 0, 0); dirty = true; me.rev++;
+    };
+    const me = { rev: 0, draw };
+    if (win.ResizeObserver) new win.ResizeObserver(size).observe(canvas);
+
+    function draw(t) {
+      if (!W || !H || !rec) return;
+      const from = t - W / 2 / pps, to = t + W / 2 / pps;
+      g.clearRect(0, 0, W, H);
+      if (loopA !== null) {
+        const a = (loopA - from) * pps, b = ((loopB === null ? t : loopB) - from) * pps;
+        g.fillStyle = 'rgba(255,196,46,.22)'; g.fillRect(a, 0, Math.max(2, b - a), H);
+      }
+      g.fillStyle = '#9fc3d6';
+      const step = 4 / pps;
+      for (let i = Math.floor(from / step); i * step <= to; i++) {
+        const s = i * step;
+        if (s < 0 || s > duration) continue;
+        let v = 0;
+        for (let x = s; x < s + step - 0.001; x += 0.02) v = Math.max(v, wave.get(x) || 0);
+        const h = Math.max(2, Math.pow(Math.min(1, v), 0.6) * (H - 22));
+        g.fillRect((s - from) * pps, (H - 14 - h) / 2 + 1, 2.4, h);
+      }
+      g.fillStyle = '#c9dbe4'; g.font = '12px Atkinson, sans-serif'; g.textAlign = 'center';
+      const every = pps >= 60 ? 2 : 4;
+      for (let s = Math.max(0, Math.ceil(from)); s <= Math.min(to, duration); s++) {
+        const x = (s - from) * pps;
+        g.fillRect(x, H - 14, 1, 3);
+        if (mod(s, every) === 0) g.fillText(clock(s), x, H - 1);
+      }
+      for (const m of rec.marks) {
+        if (m.t < from || m.t > to) continue;
+        g.fillStyle = '#ffc42e'; const x = (m.t - from) * pps;
+        g.beginPath(); g.moveTo(x - 6, 0); g.lineTo(x + 6, 0); g.lineTo(x, 9); g.fill();
+      }
+      g.fillStyle = '#ff5a45'; g.fillRect(W / 2 - 1, 0, 2, H - 12);
+    }
+
+    // A click goes to that place. Dragging pulls the sound along, like a tape.
+    canvas.addEventListener('pointerdown', (e) => {
+      grab = { x: e.clientX, t: audio.currentTime, moved: false };
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!grab) return;
+      const dx = e.clientX - grab.x;
+      if (Math.abs(dx) > 4) grab.moved = true;
+      if (grab.moved) seek(grab.t - dx / pps);
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      if (grab && !grab.moved) seek(audio.currentTime + (e.clientX - canvas.getBoundingClientRect().left - W / 2) / pps);
+      grab = null;
+    });
+    canvas.addEventListener('pointercancel', () => { grab = null; });
+    return me;
   }
-  if (window.ResizeObserver) new ResizeObserver(sizeStrip).observe(strip);
-  function drawStrip(t) {
-    const from = t - W / 2 / PPS, to = t + W / 2 / PPS;
-    g.clearRect(0, 0, W, H);
-    if (loopA !== null) {
-      const a = (loopA - from) * PPS, b = ((loopB === null ? t : loopB) - from) * PPS;
-      g.fillStyle = 'rgba(255,196,46,.22)'; g.fillRect(a, 0, Math.max(2, b - a), H);
-    }
-    g.fillStyle = '#9fc3d6';
-    for (let i = Math.floor(from * 20); i <= to * 20; i++) {
-      const s = i / 20;
-      if (s < 0 || s > duration) continue;
-      const v = Math.max(wave.get(s) || 0, wave.get(s + 0.02) || 0);
-      const h = Math.max(2, Math.pow(Math.min(1, v), 0.6) * (H - 22));
-      g.fillRect((s - from) * PPS, (H - 14 - h) / 2 + 1, 2.4, h);
-    }
-    g.fillStyle = '#c9dbe4'; g.font = '12px Atkinson, sans-serif'; g.textAlign = 'center';
-    for (let s = Math.max(0, Math.ceil(from)); s <= Math.min(to, duration); s++) {
-      const x = (s - from) * PPS;
-      g.fillRect(x, H - 14, 1, 3);
-      if (mod(s, 2) === 0) g.fillText(clock(s), x, H - 1);
-    }
-    for (const m of rec.marks) {
-      if (m.t < from || m.t > to) continue;
-      g.fillStyle = '#ffc42e'; const x = (m.t - from) * PPS;
-      g.beginPath(); g.moveTo(x - 6, 0); g.lineTo(x + 6, 0); g.lineTo(x, 9); g.fill();
-    }
-    g.fillStyle = '#ff5a45'; g.fillRect(W / 2 - 1, 0, 2, H - 12);
-  }
-  let grab = null;
-  strip.addEventListener('pointerdown', (e) => { grab = { x: e.clientX, t: audio.currentTime, moved: false }; strip.setPointerCapture(e.pointerId); });
-  strip.addEventListener('pointermove', (e) => {
-    if (!grab) return;
-    const dx = e.clientX - grab.x;
-    if (Math.abs(dx) > 4) grab.moved = true;
-    if (grab.moved) seek(grab.t - dx / PPS);
-  });
-  strip.addEventListener('pointerup', (e) => {
-    if (grab && !grab.moved) seek(audio.currentTime + (e.clientX - strip.getBoundingClientRect().left - W / 2) / PPS);
-    grab = null;
-  });
-  strip.addEventListener('pointercancel', () => { grab = null; });
+  const strip = makeStrip($('strip'), window, 80);
 
   // ---------- Drawing ----------
   function draw() {
     if (!rec) return;
     if (mode === 'stopped' && !dirty) return;
     dirty = false;
-    const t = audio.currentTime, text = clock(t, true);
-    $('now').textContent = text;
-    if (pip) pip.time.textContent = mode === 'waiting' ? waitText() : text;
+    const t = audio.currentTime;
+    $('now').textContent = clock(t, true);
     $('seek').value = t; $('seek').style.setProperty('--p', (duration ? (t / duration) * 100 : 0) + '%');
     $('seek').setAttribute('aria-valuetext', clock(t));
     if (mode === 'waiting') $('playText').textContent = waitText();
-    if (W) drawStrip(t);
+    strip.draw(t);
   }
   const waitText = () => 'Vazhdon pas ' + Math.max(0, Math.ceil((autoUntil - Date.now()) / 1000)) + ' s';
   (function frame() { draw(); requestAnimationFrame(frame); })();
-  // The page is not repainted while Word covers it, but the small window still needs the time.
-  setInterval(() => { if (pip) draw(); }, 100);
+
+  // The page is not repainted while Word covers it, so the small window draws itself.
+  function drawPip() {
+    if (!pip) return;
+    pip.w.requestAnimationFrame(drawPip);
+    if (!rec) return;
+    const t = audio.currentTime;
+    const seen = [t, mode, loopA, loopB, rec.marks.length, wave.rev, pip.strip.rev].join();
+    if (mode !== 'waiting' && seen === pip.seen) return;
+    pip.seen = seen;
+    pip.time.textContent = mode === 'waiting' ? waitText() : clock(t, true);
+    pip.strip.draw(t);
+  }
 
   // ---------- Start ----------
   drawSpeed(); applyVolumeLabel(); show(false);

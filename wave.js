@@ -44,7 +44,7 @@
     // ix: the MP3 frame index, when there is one.
     constructor(file, ix, duration, onReady) {
       this.file = file; this.ix = ix; this.duration = duration; this.onReady = onReady;
-      this.parts = new Map(); this.busy = false; this.want = null; this.closed = false;
+      this.parts = new Map(); this.busy = false; this.want = null; this.closed = false; this.rev = 0;
       this.ready = ix ? Promise.resolve() : this.prepare();
     }
     async prepare() {
@@ -68,7 +68,7 @@
       } catch (e) { this.parts.set(k, null); }
       this.busy = false;
       if (this.closed) return;
-      this.onReady();
+      this.rev++; this.onReady();
       const w = this.want; this.want = null;
       if (w !== null) this.request(w);
     }
