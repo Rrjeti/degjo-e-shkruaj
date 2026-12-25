@@ -578,7 +578,7 @@
     d.addEventListener('keydown', onKey);
     w.addEventListener('pagehide', () => { pip = null; $('openPip').textContent = 'Dritare e vogël mbi Word'; });
     $('openPip').textContent = 'Mbylle dritaren e vogël';
-    setMode(mode); drawSpeed(); drawPip();
+    setMode(mode); drawSpeed(); pipFrame();
   }
   $('openPip').addEventListener('click', openPip);
 
@@ -596,17 +596,21 @@
   function makeStrip(canvas, win, pps) {
     const g = canvas.getContext('2d');
     let W = 0, H = 0, grab = null;
-    const size = () => {
-      const r = win.devicePixelRatio || 1;
-      W = canvas.clientWidth; H = canvas.clientHeight;
-      canvas.width = Math.round(W * r); canvas.height = Math.round(H * r);
-      g.setTransform(r, 0, 0, r, 0, 0); dirty = true; me.rev++;
-    };
-    const me = { rev: 0, draw };
-    if (win.ResizeObserver) new win.ResizeObserver(size).observe(canvas);
+    const shape = () => [canvas.clientWidth, canvas.clientHeight, win.devicePixelRatio || 1];
+    let last = '';
 
+    // Follows the size it has on screen, checked at every drawing.
+    function fit() {
+      const now = shape();
+      if (now.join() === last) return;
+      last = now.join(); W = now[0]; H = now[1];
+      canvas.width = Math.round(W * now[2]); canvas.height = Math.round(H * now[2]);
+      g.setTransform(now[2], 0, 0, now[2], 0, 0);
+    }
     function draw(t) {
-      if (!W || !H || !rec) return;
+      if (!rec) return;
+      fit();
+      if (!W || !H) return;
       const from = t - W / 2 / pps, to = t + W / 2 / pps;
       g.clearRect(0, 0, W, H);
       if (loopA !== null) {
@@ -654,9 +658,10 @@
       grab = null;
     });
     canvas.addEventListener('pointercancel', () => { grab = null; });
-    return me;
+    return { draw, shape };
   }
   const strip = makeStrip($('strip'), window, 80);
+  window.addEventListener('resize', () => { dirty = true; });
 
   // ---------- Drawing ----------
   function draw() {
@@ -673,18 +678,19 @@
   const waitText = () => 'Vazhdon pas ' + Math.max(0, Math.ceil((autoUntil - Date.now()) / 1000)) + ' s';
   (function frame() { draw(); requestAnimationFrame(frame); })();
 
-  // The page is not repainted while Word covers it, so the small window draws itself.
+  // The page may not be repainted while Word covers it, so the small window is also
+  // drawn by its own frames, and by a timer in case the browser gives it none.
   function drawPip() {
-    if (!pip) return;
-    pip.w.requestAnimationFrame(drawPip);
-    if (!rec) return;
+    if (!pip || !rec) return;
     const t = audio.currentTime;
-    const seen = [t, mode, loopA, loopB, rec.marks.length, wave.rev, pip.strip.rev].join();
+    const seen = [t, mode, loopA, loopB, rec.marks.length, wave.rev, ...pip.strip.shape()].join();
     if (mode !== 'waiting' && seen === pip.seen) return;
     pip.seen = seen;
     pip.time.textContent = mode === 'waiting' ? waitText() : clock(t, true);
     pip.strip.draw(t);
   }
+  function pipFrame() { if (pip) { drawPip(); pip.w.requestAnimationFrame(pipFrame); } }
+  setInterval(drawPip, 100);
 
   // ---------- Start ----------
   drawSpeed(); applyVolumeLabel(); show(false);
